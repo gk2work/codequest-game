@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeQuest — Learn to Code Through Adventure</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fira+Code:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a12;
+    --panel: #12121e;
+    --panel2: #1a1a2e;
+    --border: #2a2a4a;
+    --accent: #00ff9f;
+    --accent2: #7b61ff;
+    --accent3: #ff6b6b;
+    --accent4: #ffd93d;
+    --text: #e0e0f0;
+    --muted: #6060a0;
+    --code-bg: #0d1117;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Fira Code', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Stars */
+  .stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .star {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle var(--dur) infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.1; }
+    50% { opacity: 0.8; }
+  }
+
+  /* Layout */
+  .game-container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 16px;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    min-height: 100vh;
+    gap: 16px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    position: relative;
+    overflow: hidden;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .logo {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 16px;
+    color: var(--accent);
+    text-shadow: 0 0 20px var(--accent);
+    letter-spacing: 2px;
+  }
+  .logo span { color: var(--accent2); }
+
+  .hud {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+  }
+  .hud-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .hud-label {
+    font-size: 8px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .hud-value {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+    color: var(--accent4);
+  }
+  .xp-bar {
+    width: 100px;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .xp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+
+  /* Chapter nav */
+  .chapter-nav {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .chapter-btn {
+    padding: 8px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Fira Code', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .chapter-btn:hover { border-color: var(--accent2); color: var(--text); }
+  .chapter-btn.active {
+    background: var(--panel2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .chapter-btn.locked {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .chapter-btn.locked:hover { border-color: var(--border); color: var(--muted); }
+  .chapter-btn .lock-icon { margin-left: 6px; }
+
+  /* Main game area */
+  .game-area {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  /* Story panel */
+  .story-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 12px 16px;
+    background: var(--panel2);
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot-red { background: var(--accent3); }
+  .dot-yellow { background: var(--accent4); }
+  .dot-green { background: var(--accent); }
+
+  .story-content {
+    padding: 24px;
+    flex: 1;
+    overflow-y: auto;
+    line-height: 1.9;
+  }
+
+  .scene-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    line-height: 1.8;
+  }
+
+  .story-text {
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 16px;
+    line-height: 1.9;
+  }
+  .story-text .highlight { color: var(--accent4); font-weight: 600; }
+  .story-text .concept { 
+    color: var(--accent2); 
+    background: rgba(123, 97, 255, 0.15);
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+  .story-text .character { color: var(--accent3); font-style: italic; }
+
+  .dialogue-box {
+    background: rgba(0, 255, 159, 0.05);
+    border: 1px solid rgba(0, 255, 159, 0.2);
+    border-left: 3px solid var(--accent);
+    padding: 12px 16px;
+    margin: 12px 0;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .dialogue-speaker {
+    color: var(--accent);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+
+  .concept-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(123, 97, 255, 0.2);
+    border: 1px solid var(--accent2);
+    padding: 6px 12px;
+    border-radius: 2px;
+    font-size: 11px;
+    color: var(--accent2);
+    margin: 8px 0;
+  }
+
+  /* Code panel */
+  .code-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .code-editor {
+    background: var(--code-bg);
+    flex: 1;
+    font-family: 'Fira Code', monospace;
+    font-size: 13px;
+    padding: 16px;
+    border: none;
+    color: var(--text);
+    outline: none;
+    resize: none;
+    line-height: 1.8;
+    min-height: 200px;
+    tab-size: 2;
+  }
+  .code-editor::placeholder { color: var(--muted); }
+
+  .challenge-area {
+    padding: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .challenge-title {
+    font-size: 10px;
+    color: var(--accent4);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .challenge-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 12px;
+  }
+  .hint-text {
+    font-size: 11px;
+    color: var(--accent2);
+    background: rgba(123,97,255,0.1);
+    border: 1px dashed rgba(123,97,255,0.3);
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    display: none;
+  }
+  .hint-text.visible { display: block; }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    padding: 10px 20px;
+    font-family: 'Fira Code', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .btn-run {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-run:hover { background: #00e690; box-shadow: 0 0 20px rgba(0,255,159,0.4); }
+  .btn-hint {
+    background: transparent;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+  }
+  .btn-hint:hover { background: rgba(123,97,255,0.15); }
+  .btn-skip {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-skip:hover { border-color: var(--muted); color: var(--text); }
+
+  /* Output */
+  .output-panel {
+    background: var(--code-bg);
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    font-size: 12px;
+    min-height: 60px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+  .output-line { line-height: 2; }
+  .output-success { color: var(--accent); }
+  .output-error { color: var(--accent3); }
+  .output-info { color: var(--accent4); }
+  .output-normal { color: var(--text); }
+
+  /* Feedback overlay */
+  .feedback-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .feedback-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .feedback-box {
+    background: var(--panel2);
+    border: 2px solid var(--accent);
+    padding: 40px 48px;
+    text-align: center;
+    max-width: 480px;
+    transform: scale(0.9);
+    transition: transform 0.3s;
+    box-shadow: 0 0 60px rgba(0,255,159,0.3);
+  }
+  .feedback-overlay.show .feedback-box { transform: scale(1); }
+  .feedback-emoji { font-size: 48px; margin-bottom: 16px; }
+  .feedback-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    margin-bottom: 12px;
+    line-height: 1.8;
+  }
+  .feedback-msg {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.8;
+    margin-bottom: 24px;
+  }
+  .feedback-xp {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    color: var(--accent4);
+    margin-bottom: 24px;
+  }
+  .btn-continue {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 12px 32px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+  }
+  .btn-continue:hover { box-shadow: 0 0 30px rgba(0,255,159,0.5); }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--panel); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* Concept tooltip */
+  .concept-popup {
+    position: fixed;
+    background: var(--panel2);
+    border: 1px solid var(--accent2);
+    padding: 12px 16px;
+    font-size: 12px;
+    max-width: 260px;
+    z-index: 500;
+    display: none;
+    pointer-events: none;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .concept-popup.show { display: block; }
+
+  @media (max-width: 700px) {
+    .game-area { grid-template-columns: 1fr; }
+    .logo { font-size: 11px; }
+    .hud { gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="game-container">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">Code<span>Quest</span></div>
+    <div class="hud">
+      <div class="hud-item">
+        <div class="hud-label">Level</div>
+        <div class="hud-value" id="level-display">1</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">XP</div>
+        <div class="xp-bar"><div class="xp-fill" id="xp-bar" style="width:0%"></div></div>
+        <div class="hud-value" style="font-size:9px" id="xp-display">0 / 100</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-label">Score</div>
+        <div class="hud-value" id="score-display">000</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Chapter Nav -->
+  <nav class="chapter-nav" id="chapter-nav"></nav>
+
+  <!-- Game Area -->
+  <div class="game-area">
+    <!-- Story Panel -->
+    <div class="story-panel">
+      <div class="panel-header">
+        <div class="dot dot-red"></div>
+        <div class="dot dot-yellow"></div>
+        <div class="dot dot-green"></div>
+        <span style="margin-left:8px">STORY.log</span>
+      </div>
+      <div class="story-content" id="story-content"></div>
+    </div>
+
+    <!-- Code Panel -->
+    <div class="code-panel">
+      <div class="panel-header">
+        <div class="dot dot-red"></div>
+        <div class="dot dot-yellow"></div>
+        <div class="dot dot-green"></div>
+        <span style="margin-left:8px" id="filename-display">main.py</span>
+      </div>
+      <textarea class="code-editor" id="code-editor" placeholder="// Write your code here..."></textarea>
+      <div class="output-panel" id="output-panel">
+        <div class="output-line output-info">▶ Ready. Write your code and press Run.</div>
+      </div>
+      <div class="challenge-area">
+        <div class="challenge-title">⚔ Your Quest</div>
+        <div class="challenge-desc" id="challenge-desc"></div>
+        <div class="hint-text" id="hint-text"></div>
+        <div class="btn-row">
+          <button class="btn btn-run" onclick="runCode()">▶ Run Code</button>
+          <button class="btn btn-hint" onclick="showHint()">💡 Hint</button>
+          <button class="btn btn-skip" onclick="skipChapter()">Skip →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    <span id="status-text">Exploring Chapter 1: The Awakening</span>
+    <span style="margin-left:auto">CodeQuest v1.0 — Learn. Code. Conquer.</span>
+  </div>
+</div>
+
+<!-- Feedback Overlay -->
+<div class="feedback-overlay" id="feedback-overlay">
+  <div class="feedback-box">
+    <div class="feedback-emoji" id="feedback-emoji">🎉</div>
+    <div class="feedback-title" id="feedback-title">QUEST COMPLETE!</div>
+    <div class="feedback-msg" id="feedback-msg"></div>
+    <div class="feedback-xp" id="feedback-xp">+25 XP</div>
+    <button class="btn-continue" onclick="nextChapter()">CONTINUE QUEST ▶</button>
+  </div>
+</div>
+
+<script>
+// ─── Stars ───
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < 120; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const size = Math.random() * 2 + 0.5;
+  s.style.cssText = `
+    left:${Math.random()*100}%; top:${Math.random()*100}%;
+    width:${size}px; height:${size}px;
+    --dur:${2 + Math.random()*4}s;
+    animation-delay:${Math.random()*4}s;
+  `;
+  starsEl.appendChild(s);
+}
+
+// ─── Game State ───
+let state = {
+  currentChapter: 0,
+  xp: 0,
+  score: 0,
+  level: 1,
+  completed: [],
+  hintsUsed: 0
+};
+
+// ─── Chapters ───
+const chapters = [
+  {
+    id: 0,
+    title: "The Awakening",
+    filename: "hello_world.py",
+    concept: "Variables & Output",
+    icon: "🌟",
+    story: `
+      <div class="scene-title">Chapter 1: The Awakening</div>
+      <p class="story-text">
+        In the ancient digital realm of <span class="highlight">Syntaxia</span>, a young apprentice coder named <span class="character">Aria</span> awakens in a dimly lit laboratory. Strange glowing runes float around her — they are <span class="concept">variables</span>, the building blocks of all magic in this world.
+      </p>
+      <div class="dialogue-box">
+        <div class="dialogue-speaker">🧙 The Sage speaks:</div>
+        "Every spell begins with a name, young one. A <strong>variable</strong> is simply a named container — it holds a value so you can use it again and again. Think of it like labeling a magic jar."
+      </div>
+      <p class="story-text">
+        Aria reaches for the first glowing rune. It pulses with a soft blue light. She must learn to create a variable and speak her name to the world using <span class="concept">print()</span> — the spell of manifestation.
+      </p>
+      <div class="concept-badge">📚 Concept: Variables + print()</div>
+      <p class="story-text">
+        In Python: <code style="color:#ffd93d">name = "Aria"</code> stores the text "Aria" in a box called <em>name</em>. Then <code style="color:#ffd93d">print(name)</code> shouts it to the world!
+      </p>
+    `,
+    challenge: 'Create a variable called `hero` with your hero\'s name, then print a greeting like: "Greetings, [name]! Your quest begins!"',
+    hint: 'Try: hero = "Aria"\nprint("Greetings, " + hero + "! Your quest begins!")',
+    starterCode: '# The realm awaits your first spell!\n# Create a variable called hero\n\nhero = ""\nprint("")',
+    validate: (code, output) => {
+      const hasVar = code.includes('hero') && code.includes('=');
+      const hasPrint = code.includes('print');
+      const hasOutput = output.length > 0 && !output.includes('Error');
+      return hasVar && hasPrint && hasOutput;
+    },
+    successMsg: "The rune blazes to life! Your hero's name echoes through Syntaxia. You've learned how variables capture meaning and print() shares it with the world.",
+    xpReward: 25
+  },
+  {
+    id: 1,
+    title: "The Forking Path",
+    filename: "decision.py",
+    concept: "If / Else Conditions",
+    icon: "🔱",
+    story: `
+      <div class="scene-title">Chapter 2: The Forking Path</div>
+      <p class="story-text">
+        Aria ventures deeper into the Forest of <span class="highlight">Conditionals</span>. The path splits before her — one road leads to the Dragon's lair, the other to the Crystal Caves. A stone tablet reads a riddle.
+      </p>
+      <div class="dialogue-box">
+        <div class="dialogue-speaker">🪨 The Stone Tablet says:</div>
+        "Only those with courage greater than 5 may pass to the Dragon's Lair. The weak-hearted must retreat to the Crystal Caves."
+      </div>
+      <p class="story-text">
+        This is the magic of <span class="concept">if / else</span> — the power to make decisions! The world branches based on whether a condition is <span class="highlight">True</span> or <span class="highlight">False</span>.
+      </p>
+      <div class="concept-badge">📚 Concept: if / elif / else</div>
+      <p class="story-text">
+        In Python, you write: <code style="color:#ffd93d">if courage > 5:</code> and Python checks — is it true? If yes, run the indented code. If no, jump to <code style="color:#ffd93d">else:</code>. Indentation is the magic spacing that matters!
+      </p>
+    `,
+    challenge: 'Set a variable `courage` to any number. If courage > 5, print "You stride toward the Dragon\'s Lair!" Otherwise print "You retreat to the Crystal Caves."',
+    hint: 'Try:\ncourage = 7\nif courage > 5:\n    print("You stride toward the Dragon\'s Lair!")\nelse:\n    print("You retreat to the Crystal Caves.")',
+    starterCode: '# Set your courage level and choose your path!\n\ncourage = \n\nif :\n    print("")\nelse:\n    print("")',
+    validate: (code, output) => {
+      const hasIf = code.includes('if');
+      const hasElse = code.includes('else');
+      const hasCourage = code.includes('courage');
+      const hasOutput = output.length > 0 && !output.includes('Error');
+      return hasIf && hasElse && hasCourage && hasOutput;
+    },
+    successMsg: "The path shimmers and reveals itself! You've mastered conditionals — the power to let your program make decisions. Every game, every app uses this magic.",
+    xpReward: 30
+  },
+  {
+    id: 2,
+    title: "The Army of Repetition",
+    filename: "loops.py",
+    concept: "For Loops",
+    icon: "🔄",
+    story: `
+      <div class="scene-title">Chapter 3: The Army of Repetition</div>
+      <p class="story-text">
+        Deep in the Caverns of <span class="highlight">Iteration</span>, Aria discovers an ancient clockwork army — 100 identical soldiers, each needing to be summoned one by one. This would take forever!
+      </p>
+      <div class="dialogue-box">
+        <div class="dialogue-speaker">⚙️ The Clockwork General says:</div>
+        "Why repeat yourself when a loop can do it for you? A <strong>for loop</strong> is like a magic stamp — it repeats your spell a set number of times automatically!"
+      </div>
+      <p class="story-text">
+        The spell <span class="concept">for i in range(n)</span> repeats a block of code <em>n</em> times. The variable <span class="highlight">i</span> keeps track of which repetition you're on — starting at 0!
+      </p>
+      <div class="concept-badge">📚 Concept: for loops + range()</div>
+      <p class="story-text">
+        Writing <code style="color:#ffd93d">for i in range(5):</code> followed by indented code will run that code 5 times, with i being 0, 1, 2, 3, then 4. The loop counts for you!
+      </p>
+    `,
+    challenge: 'Summon the army! Use a for loop to print "Soldier [number] reporting for duty!" for soldiers 1 through 5. Tip: use i+1 to start counting from 1.',
+    hint: 'Try:\nfor i in range(5):\n    print("Soldier " + str(i+1) + " reporting for duty!")',
+    starterCode: '# Summon the clockwork army with a loop!\n\nfor i in range():\n    print("")',
+    validate: (code, output) => {
+      const hasFor = code.includes('for');
+      const hasRange = code.includes('range');
+      const lines = output.split('\n').filter(l => l.trim());
+      return hasFor && hasRange && lines.length >= 3 && !output.includes('Error');
+    },
+    successMsg: "The cavern fills with the tramp of clockwork boots! Loops make programs powerful by automating repetition — imagine looping through thousands of records in seconds!",
+    xpReward: 35
+  },
+  {
+    id: 3,
+    title: "The Spell Tome",
+    filename: "functions.py",
+    concept: "Functions",
+    icon: "📖",
+    story: `
+      <div class="scene-title">Chapter 4: The Spell Tome</div>
+      <p class="story-text">
+        Aria discovers an ancient <span class="highlight">Spell Tome</span> in the Tower of Abstraction. Each page holds a named incantation — a <span class="concept">function</span>. Instead of recasting a spell from scratch each time, you write it once and invoke it by name forever.
+      </p>
+      <div class="dialogue-box">
+        <div class="dialogue-speaker">📖 The Tome whispers:</div>
+        "A <strong>function</strong> is a reusable block of magic. Define it once with <code>def</code>, name it, and call it whenever you need it. You can even pass it ingredients — called <strong>parameters</strong>."
+      </div>
+      <p class="story-text">
+        Functions begin with <span class="highlight">def</span>, followed by the name and parentheses. Inside, you write the spell's logic. To use it, you <em>call</em> it by writing its name followed by <code>()</code>.
+      </p>
+      <div class="concept-badge">📚 Concept: def, parameters, return</div>
+      <p class="story-text">
+        <code style="color:#ffd93d">def greet(name):</code><br>
+        <code style="color:#ffd93d">&nbsp;&nbsp;&nbsp;&nbsp;return "Hello, " + name</code><br>
+        Then call it: <code style="color:#ffd93d">print(greet("Aria"))</code>
+      </p>
+    `,
+    challenge: 'Write a function called `cast_spell` that takes a `spell_name` parameter and prints "✨ Casting: [spell_name]!". Then call it at least twice with different spells!',
+    hint: 'Try:\ndef cast_spell(spell_name):\n    print("✨ Casting: " + spell_name + "!")\n\ncast_spell("Fireball")\ncast_spell("Thunder Strike")',
+    starterCode: '# Define your reusable spell function!\n\ndef cast_spell():\n    print("")\n\n# Call it!\ncast_spell("")',
+    validate: (code, output) => {
+      const hasDef = code.includes('def cast_spell');
+      const calls = (code.match(/cast_spell\(/g) || []).length;
+      const lines = output.split('\n').filter(l => l.trim());
+      return hasDef && calls >= 2 && lines.length >= 2 && !output.includes('Error');
+    },
+    successMsg: "The Spell Tome glows with golden light! Functions are the heart of clean code — write once, use everywhere. Every major program is built from hundreds of small functions working together!",
+    xpReward: 40
+  },
+  {
+    id: 4,
+    title: "The Dragon's Data",
+    filename: "lists.py",
+    concept: "Lists & Loops",
+    icon: "🐉",
+    story: `
+      <div class="scene-title">Chapter 5: The Dragon's Hoard</div>
+      <p class="story-text">
+        At last, Aria reaches the <span class="highlight">Dragon's Lair</span>. The great serpent Indexus doesn't breathe fire — it breathes <span class="concept">lists</span>. Its hoard isn't gold, but data: thousands of treasures, each stored in an ordered collection.
+      </p>
+      <div class="dialogue-box">
+        <div class="dialogue-speaker">🐉 Indexus the Dragon speaks:</div>
+        "A <strong>list</strong> holds many items in one named container. Want the first gem? It's at index 0. The second? Index 1. We always start counting from zero in the digital realm!"
+      </div>
+      <p class="story-text">
+        Lists are defined with square brackets: <span class="highlight">gems = ["ruby", "sapphire", "emerald"]</span>. You can loop through them, add items, or grab any item by its position.
+      </p>
+      <div class="concept-badge">📚 Concept: Lists, indexing, for-in loops</div>
+      <p class="story-text">
+        Loop through a list: <code style="color:#ffd93d">for gem in gems:</code> visits each item one by one. Grab one item: <code style="color:#ffd93d">gems[0]</code> gets "ruby". Add an item: <code style="color:#ffd93d">gems.append("diamond")</code>
+      </p>
+    `,
+    challenge: 'Create a list called `inventory` with at least 3 items (weapons, potions, anything!). Then loop through it and print "Found: [item]" for each one. Then append one new item and print the full list.',
+    hint: 'Try:\ninventory = ["sword", "health potion", "map"]\nfor item in inventory:\n    print("Found: " + item)\ninventory.append("magic ring")\nprint(inventory)',
+    starterCode: '# Build your hero\'s inventory!\n\ninventory = []\n\n# Loop through it\nfor item in inventory:\n    print("")\n\n# Add a new item\ninventory.append("")\nprint(inventory)',
+    validate: (code, output) => {
+      const hasList = code.includes('[') && code.includes(']');
+      const hasLoop = code.includes('for') && code.includes('in');
+      const hasAppend = code.includes('append');
+      const hasOutput = output.length > 0 && !output.includes('Error');
+      return hasList && hasLoop && hasAppend && hasOutput;
+    },
+    successMsg: "Indexus bows its great head in respect! You've tamed lists — one of the most powerful structures in programming. Real apps store millions of items in lists and loop through them in milliseconds. You're thinking like a programmer now! 🐉",
+    xpReward: 50
+  }
+];
+
+// ─── Simulated Python Runner ───
+function simulatePython(code) {
+  const lines = [];
+  try {
+    // Variable extraction
+    const vars = {};
+    const varMatches = [...code.matchAll(/^(\w+)\s*=\s*(.+)$/gm)];
+    for (const m of varMatches) {
+      const key = m[1];
+      let val = m[2].trim();
+      if (val.startsWith('"') || val.startsWith("'")) val = val.slice(1, -1);
+      else if (!isNaN(val)) val = Number(val);
+      vars[key] = val;
+    }
+
+    // Execute print statements (simple simulation)
+    const printMatches = [...code.matchAll(/print\((.+)\)/g)];
+    for (const m of printMatches) {
+      let expr = m[1].trim();
+      // Replace known variables
+      for (const [k, v] of Object.entries(vars)) {
+        expr = expr.replace(new RegExp('\\b' + k + '\\b', 'g'), JSON.stringify(v));
+      }
+      // Handle string concatenation
+      try {
+        // Simple eval-like for strings and numbers
+        expr = expr.replace(/str\((\d+)\)/g, '"$1"');
+        expr = expr.replace(/str\((\w+)\)/g, (_, v) => vars[v] !== undefined ? `"${vars[v]}"` : `"${v}"`);
+        
+        // Try to evaluate
+        const result = Function('"use strict"; return (' + expr + ')')();
+        lines.push(String(result));
+      } catch {
+        lines.push('[output]');
+      }
+    }
+
+    // Handle for loops
+    const forMatch = code.match(/for\s+(\w+)\s+in\s+range\((\d+)\s*(?:,\s*(\d+))?\)/);
+    if (forMatch && lines.length === 0) {
+      const varName = forMatch[1];
+      const start = forMatch[3] ? parseInt(forMatch[2]) : 0;
+      const end = forMatch[3] ? parseInt(forMatch[3]) : parseInt(forMatch[2]);
+      const bodyMatch = code.match(/for.+\n((?:\s+.+\n?)+)/);
+      if (bodyMatch) {
+        for (let i = start; i < end; i++) {
+          let body = bodyMatch[1].trim();
+          body = body.replace(new RegExp('\\b' + varName + '\\b', 'g'), i);
+          body = body.replace(/(\w+)\s*\+\s*1/g, (_, a) => !isNaN(a) ? String(parseInt(a)+1) : a+'+1');
+          const pm = body.match(/print\("(.+)"\s*\+\s*str\((.+?)\)\s*\+\s*"(.+)"\)/);
+          if (pm) lines.push(pm[1] + i + pm[3]);
+          else {
+            const pm2 = body.match(/print\("(.*)"\)/);
+            if (pm2) lines.push(pm2[1]);
+            else lines.push('...');
+          }
+        }
+      }
+    }
+
+    if (lines.length === 0) {
+      // Try to find any string in prints
+      const anyPrint = [...code.matchAll(/print\("([^"]+)"\)/g)];
+      for (const m of anyPrint) lines.push(m[1]);
+    }
+
+    if (lines.length === 0) return { success: true, output: '[Code ran successfully — no output detected in simulation]' };
+    return { success: true, output: lines.join('\n') };
+  } catch (e) {
+    return { success: false, output: 'SyntaxError: ' + e.message };
+  }
+}
+
+// ─── Run Code ───
+function runCode() {
+  const code = document.getElementById('code-editor').value.trim();
+  const panel = document.getElementById('output-panel');
+  
+  if (!code || code === chapters[state.currentChapter].starterCode) {
+    panel.innerHTML = '<div class="output-line output-error">⚠ Write some code first, brave coder!</div>';
+    return;
+  }
+
+  const result = simulatePython(code);
+  const chapter = chapters[state.currentChapter];
+  
+  let html = '';
+  if (result.output) {
+    result.output.split('\n').forEach(line => {
+      html += `<div class="output-line output-normal">${escHtml(line)}</div>`;
+    });
+  }
+
+  const isValid = chapter.validate(code, result.output);
+
+  if (isValid) {
+    html += `<div class="output-line output-success">✓ Quest validation passed!</div>`;
+    panel.innerHTML = html;
+    setTimeout(() => showSuccess(chapter), 500);
+  } else {
+    html += `<div class="output-line output-error">✗ Not quite — check the quest description and try again!</div>`;
+    panel.innerHTML = html;
+  }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showHint() {
+  const hint = document.getElementById('hint-text');
+  hint.classList.add('visible');
+  state.hintsUsed++;
+}
+
+function showSuccess(chapter) {
+  const overlay = document.getElementById('feedback-overlay');
+  document.getElementById('feedback-emoji').textContent = '🏆';
+  document.getElementById('feedback-title').textContent = 'QUEST COMPLETE!';
+  document.getElementById('feedback-msg').textContent = chapter.successMsg;
+  document.getElementById('feedback-xp').textContent = `+${chapter.xpReward} XP  •  Concept Mastered: ${chapter.concept}`;
+  overlay.classList.add('show');
+
+  // Update XP
+  state.xp += chapter.xpReward;
+  state.score += chapter.xpReward * 10;
+  if (!state.completed.includes(chapter.id)) state.completed.push(chapter.id);
+  
+  if (state.xp >= state.level * 100) {
+    state.level++;
+    state.xp = state.xp % 100;
+  }
+  updateHUD();
+}
+
+function nextChapter() {
+  document.getElementById('feedback-overlay').classList.remove('show');
+  if (state.currentChapter < chapters.length - 1) {
+    loadChapter(state.currentChapter + 1);
+  } else {
+    showVictory();
+  }
+}
+
+function skipChapter() {
+  if (state.currentChapter < chapters.length - 1) {
+    loadChapter(state.currentChapter + 1);
+  }
+}
+
+function showVictory() {
+  const overlay = document.getElementById('feedback-overlay');
+  document.getElementById('feedback-emoji').textContent = '👑';
+  document.getElementById('feedback-title').textContent = 'YOU ARE THE CODEMASTER!';
+  document.getElementById('feedback-msg').textContent = 'You\'ve conquered all 5 chapters of CodeQuest! You\'ve learned Variables, Conditionals, Loops, Functions, and Lists — the 5 pillars of programming. Syntaxia is saved!';
+  document.getElementById('feedback-xp').textContent = `Final Score: ${state.score} | Level ${state.level}`;
+  document.querySelector('.btn-continue').textContent = 'PLAY AGAIN ↺';
+  document.querySelector('.btn-continue').onclick = () => location.reload();
+  overlay.classList.add('show');
+}
+
+function loadChapter(idx) {
+  state.currentChapter = idx;
+  const chapter = chapters[idx];
+  
+  document.getElementById('story-content').innerHTML = chapter.story;
+  document.getElementById('challenge-desc').textContent = chapter.challenge;
+  document.getElementById('hint-text').textContent = chapter.hint;
+  document.getElementById('hint-text').classList.remove('visible');
+  document.getElementById('filename-display').textContent = chapter.filename;
+  document.getElementById('code-editor').value = chapter.starterCode;
+  document.getElementById('output-panel').innerHTML = '<div class="output-line output-info">▶ Ready. Write your code and press Run.</div>';
+  document.getElementById('status-text').textContent = `Exploring Chapter ${idx + 1}: ${chapter.title}`;
+  
+  renderNav();
+  window.scrollTo(0, 0);
+}
+
+function renderNav() {
+  const nav = document.getElementById('chapter-nav');
+  nav.innerHTML = '';
+  chapters.forEach((ch, i) => {
+    const btn = document.createElement('button');
+    const isCompleted = state.completed.includes(ch.id);
+    const isCurrent = i === state.currentChapter;
+    const isLocked = i > state.currentChapter && !isCompleted;
+    
+    btn.className = 'chapter-btn' + (isCurrent ? ' active' : '') + (isLocked ? ' locked' : '');
+    btn.textContent = `${ch.icon} Ch.${i+1}: ${ch.title}`;
+    if (isLocked) btn.innerHTML += '<span class="lock-icon">🔒</span>';
+    if (isCompleted && !isCurrent) btn.innerHTML += ' ✓';
+    btn.onclick = () => { if (!isLocked) loadChapter(i); };
+    nav.appendChild(btn);
+  });
+}
+
+function updateHUD() {
+  document.getElementById('level-display').textContent = state.level;
+  document.getElementById('xp-display').textContent = `${state.xp} / ${state.level * 100}`;
+  document.getElementById('xp-bar').style.width = `${(state.xp / (state.level * 100)) * 100}%`;
+  document.getElementById('score-display').textContent = String(state.score).padStart(3, '0');
+}
+
+// ─── Init ───
+loadChapter(0);
+updateHUD();
+</script>
+</body>
+</html>
